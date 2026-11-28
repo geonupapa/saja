@@ -37,6 +37,13 @@
       save();
     }
   }
+  function unlockNextDay() {
+    if (!(state.completed[dayIdx()] && state.unlocked < TOTAL_DAYS)) return false;
+    state.unlocked += 1;
+    state.pos = 0;
+    save();
+    return true;
+  }
 
   // ---------- 도우미 ----------
   const dayIdx = () => state.unlocked - 1;
@@ -159,14 +166,14 @@
       $app.innerHTML = `
         <div class="panel">
           <div class="huge">🎉</div>
-          <h2>오늘 공부 끝!</h2>
-          <p>오늘 퀴즈에서 <b>${sc}개</b> 맞혔어요.</p>
-          <p>내일 새로운 카드 <b>5장</b>이 기다려요.</p>
-          <p>내일 또 만나요! 👋</p>
+          <h2>${d + 1}일째 공부 끝!</h2>
+          <p>방금 퀴즈에서 <b>${sc}개</b> 맞혔어요.</p>
+          <p>내일 해도 되고, 원하면 <b>${d + 2}일째 카드 5장</b>을 지금 이어서 할 수도 있어요!</p>
         </div>
+        <button class="btn primary block" data-act="open-next-now">⏩ ${d + 2}일째 카드 5장 더 공부하기!</button>
         <div class="row">
-          <button class="btn" data-act="again-cards">📖 오늘 카드 다시 보기</button>
-          <button class="btn primary" data-act="go-review">🔁 복습하기</button>
+          <button class="btn" data-act="again-cards">📖 방금 카드 다시 보기</button>
+          <button class="btn" data-act="go-review">🔁 복습하기</button>
         </div>`;
       return;
     }
@@ -326,6 +333,7 @@
     } else {
       msg = `<p>복습 최고! 별을 모았어요.</p>`;
     }
+    const canDoMore = kind === "today" && pass && state.unlocked < TOTAL_DAYS;
     $app.innerHTML = `
       <div class="panel">
         <div class="huge">${face}</div>
@@ -335,7 +343,9 @@
       </div>
       ${kind === "today" && !pass
         ? `<div class="row"><button class="btn" data-act="back-cards">📖 카드 다시 보기</button><button class="btn primary" data-act="retry-quiz">🎯 다시 도전</button></div>`
-        : `<button class="btn primary block" data-act="${kind === "today" ? "finish" : "go-review"}">좋아요! 👍</button>`}`;
+        : canDoMore
+          ? `<div class="row"><button class="btn" data-act="finish">👍 여기까지!</button><button class="btn primary" data-act="open-next-now">⏩ 다음 5장 더 하기</button></div>`
+          : `<button class="btn primary block" data-act="${kind === "today" ? "finish" : "go-review"}">좋아요! 👍</button>`}`;
     quiz.ended = true;
   }
 
@@ -463,9 +473,7 @@
     }
     switch (act) {
       case "open-next":
-        if (!(state.completed[dayIdx()] && state.unlocked < TOTAL_DAYS)) return;
-        state.completed[dayIdx()].date = "0000-00-00";
-        refreshUnlock();
+        if (!unlockNextDay()) return;
         closeModal();
         mode = "cards"; view = "today"; flipped = false; render();
         break;
@@ -631,6 +639,11 @@
         mode = "cards"; quiz = null; flipped = false; render(); break;
       case "back-cards": mode = "cards"; quiz = null; state.pos = 0; flipped = false; render(); break;
       case "finish": mode = "cards"; quiz = null; render(); break;
+      case "open-next-now":
+        if (!unlockNextDay()) return;
+        mode = "cards"; quiz = null; flipped = false; render();
+        window.scrollTo(0, 0);
+        break;
       case "again-cards": mode = "cards-again"; state.pos = 0; flipped = false; render(); break;
       case "go-review": mode = "cards"; quiz = null; view = "review"; render(); break;
       case "filter": reviewFilter = el.dataset.v; render(); break;
