@@ -24,10 +24,26 @@
   };
   const pick = (arr, n) => shuffle(arr).slice(0, n);
 
-  const todayStr = () => {
+  const dateStrOf = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayStr = () => dateStrOf(new Date());
+  const nowTimeStr = () => {
     const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   };
+  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+  function parseLocalDate(str) {
+    const [y, m, d] = String(str).split("-").map(Number);
+    return new Date(y, (m || 1) - 1, d || 1);
+  }
+  function shortDateKo(str) {
+    const d = parseLocalDate(str);
+    return `${d.getMonth() + 1}/${d.getDate()}(${WEEKDAYS[d.getDay()]})`;
+  }
+  function longDateKo(str) {
+    const d = parseLocalDate(str);
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+  }
 
   function defaultWeekTitle() {
     const d = new Date();
@@ -53,6 +69,7 @@
     customWeeks: [],
     hiddenBuiltins: [],
     completed: {},
+    dailyTests: {},
     seen: {},
     known: {},
     weak: {},
@@ -71,10 +88,62 @@
         if (!Array.isArray(merged.customWeeks)) merged.customWeeks = [];
         if (!Array.isArray(merged.hiddenBuiltins)) merged.hiddenBuiltins = [];
         if (typeof merged.sheetUrl !== "string") merged.sheetUrl = "";
+        if (!merged.dailyTests || typeof merged.dailyTests !== "object") merged.dailyTests = {};
         return merged;
       }
     } catch (e) { /* 무시 */ }
     return fresh();
+  }
+
+  function recordDailyTest({ weekId, weekTitle, score, total, pass }) {
+    const d = todayStr();
+    const attempt = { time: nowTimeStr(), weekId, weekTitle, score, total, pass };
+    const prev = state.dailyTests[d];
+    const attempts = prev && Array.isArray(prev.attempts) ? prev.attempts.slice() : [];
+    attempts.push(attempt);
+
+    const prevRatio = prev && prev.total ? prev.score / prev.total : -1;
+    const curRatio = total ? score / total : 0;
+    const isBetter = !prev || (pass && !prev.pass) || (pass === prev.pass && curRatio >= prevRatio);
+
+    state.dailyTests[d] = {
+      date: d,
+      weekId: isBetter ? weekId : prev.weekId,
+      weekTitle: isBetter ? weekTitle : prev.weekTitle,
+      score: isBetter ? score : prev.score,
+      total: isBetter ? total : prev.total,
+      pass: !!(pass || (prev && prev.pass)),
+      attempts,
+    };
+  }
+
+  function getDailyStreak() {
+    let streak = 0;
+    const cur = new Date();
+    const todayRec = state.dailyTests[dateStrOf(cur)];
+    if (!todayRec || !todayRec.pass) {
+      cur.setDate(cur.getDate() - 1);
+    }
+    while (true) {
+      const rec = state.dailyTests[dateStrOf(cur)];
+      if (rec && rec.pass) {
+        streak += 1;
+        cur.setDate(cur.getDate() - 1);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }
+
+  function getRecentDates(days = 14) {
+    const out = [];
+    const base = new Date();
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() - i);
+      out.push(dateStrOf(d));
+    }
+    return out;
   }
 
   function save() {
@@ -658,6 +727,19 @@
     const canQuiz = items.length >= 2;
     const pct = items.length ? Math.round((knownCount / items.length) * 100) : 0;
     const hasSheet = !!getConfiguredSheetUrl();
+    const today = todayStr();
+    const todayRec = state.dailyTests[today];
+    const todayBadge = todayRec
+      ? (todayRec.pass
+        ? `<div class="daily-banner done">🏅 <b>오늘(${shortDateKo(today)}) 시험 완료!</b> 최고 <b>${todayRec.score}/${todayRec.total}점</b> (${todayRec.attempts.length}회)</div>`
+        : `<div class="daily-banner retry">💪 <b>오늘(${shortDateKo(today)}) 최고 ${todayRec.score}/${todayRec.total}점</b> · 다시 도전해서 오늘 도장을 받아요!</div>`)
+      : `<div class="daily-banner todo">📅 <b>오늘(${shortDateKo(today)}) 영어 시험</b>을 아직 안 봤어요! 매일 한 번 시험 봐요!</div>`;
+
+    const quizBtnLabel = !canQuiz
+      ? "🔒 단어가 2개 이상 있어야 시험이 열려요"
+      : todayRec
+        ? `🎯 오늘 시험 다시 보기 (${items.length}문제 · 최고 ${todayRec.score}/${todayRec.total}점)`
+        : `🎯 오늘의 영어 시험 보기! (${items.length}문제)`;
 
     shell.$app.innerHTML = `
       <div class="week-bar">
@@ -665,8 +747,9 @@
         ${hasSheet ? `<button class="btn small sync-btn ${sheetSyncing ? "spinning" : ""}" data-act="en-sync-sheet" title="구글 시트 새로고침" ${sheetSyncing ? "disabled" : ""}>🔄</button>` : ""}
         <button class="btn small manage-btn" data-act="en-open-parent" title="보호자 단어 관리">🔒 관리</button>
       </div>
+      ${todayBadge}
       <div class="week-meta">
-        <span>${done ? `🏅 통과 (${done.score}/${done.total})` : `👀 ${seenCount}/${items.length} 확인`} · 😊 ${knownCount}/${items.length} 외움</span>
+        <span>${done ? `🏅 주간 통과 (${done.score}/${done.total})` : `👀 ${seenCount}/${items.length} 확인`} · 😊 ${knownCount}/${items.length} 외움</span>
         <div class="mini-bar"><i style="width:${pct}%"></i></div>
       </div>
       <div class="progress compact">${dots}</div>
@@ -676,7 +759,7 @@
       </div>
       <div class="row">
         <button class="btn block ${canQuiz ? "primary" : "lock"}" data-act="en-start-quiz" ${canQuiz ? "" : "disabled"}>
-          ${canQuiz ? `🎯 이번 주 퀴즈 풀기 (${items.length}문제)` : "🔒 단어가 2개 이상 있어야 퀴즈가 열려요"}
+          ${quizBtnLabel}
         </button>
       </div>`;
   }
@@ -907,27 +990,34 @@
   }
 
   function renderQuizEnd() {
-    const { score, list, kind, weekId } = quiz;
+    const { score, list, kind, weekId, weekTitle } = quiz;
     const passCount = Math.ceil(list.length * 0.7);
     const pass = score >= passCount;
-    if (kind === "week" && weekId && pass && !quiz.ended) {
-      const prev = state.completed[weekId];
-      state.completed[weekId] = {
-        date: todayStr(),
-        score: prev ? Math.max(prev.score, score) : score,
-        total: list.length,
-      };
+    const pct = list.length ? Math.round((score / list.length) * 100) : 0;
+
+    if (kind === "week" && weekId && !quiz.ended) {
+      recordDailyTest({ weekId, weekTitle, score, total: list.length, pass });
+      if (pass) {
+        const prev = state.completed[weekId];
+        state.completed[weekId] = {
+          date: todayStr(),
+          score: prev ? Math.max(prev.score, score) : score,
+          total: list.length,
+        };
+      }
       save();
-      shell.confetti();
-      shell.speak("Good job! 참 잘했어요!", "ko-KR");
+      if (pass) {
+        shell.confetti();
+        shell.speak("Good job! 오늘 시험 통과! 도장 쾅!", "ko-KR");
+      }
     }
     shell.updateHeader();
     const face = score === list.length ? "🥳" : pass ? "😄" : "💪";
     let msg;
     if (kind === "week") {
       msg = pass
-        ? `<p>이번 주 영어 공부를 통과했어요! 도장판에 <b>도장 쾅!</b> 🏅</p>`
-        : `<p>조금만 더 연습해 볼까요?</p><p class="muted">${list.length}문제 중 ${passCount}개 이상 맞히면 도장을 받아요.</p>`;
+        ? `<p><b>${longDateKo(todayStr())}</b> 시험 통과! 도장판에 <b>도장 쾅!</b> 🏅</p><p class="muted">점수(${score}/${list.length} · ${pct}%)가 도장판에 기록되었어요.</p>`
+        : `<p><b>${longDateKo(todayStr())}</b> 점수(${score}/${list.length} · ${pct}%)가 기록되었어요.</p><p class="muted">${list.length}문제 중 ${passCount}개 이상 맞히면 오늘 도장을 받아요!</p>`;
     } else {
       msg = `<p>복습 최고! 별을 모았어요.</p>`;
     }
@@ -938,7 +1028,7 @@
     shell.$app.innerHTML = `
       <div class="panel">
         <div class="huge">${face}</div>
-        <h2>${list.length}문제 중 ${score}개 정답!</h2>
+        <h2>${list.length}문제 중 ${score}개 정답! (${pct}%)</h2>
         <p>${starsDisplay}</p>
         ${msg}
       </div>
@@ -997,13 +1087,72 @@
       ${groupsHTML || `<div class="panel"><div class="huge">🙌</div><p>${all.length ? "해당하는 단어·숙어가 없어요!" : "등록된 영어 단어가 아직 없어요."}</p></div>`}`;
   }
 
-  // ---------- 도장판 ----------
+  // ---------- 도장판 & 매일 시험 점수 기록 ----------
   function renderStamps() {
     const weeks = getWeeks();
     const active = getActiveWeek();
     const all = getAllWords();
-    const doneWeeks = weeks.filter((w) => state.completed[w.id]).length;
     const knownCount = all.filter((x) => state.known[x.key]).length;
+    const today = todayStr();
+    const allDays = Object.values(state.dailyTests || {});
+    const passedDays = allDays.filter((r) => r.pass).length;
+    const streak = getDailyStreak();
+
+    // 최근 14일 매일 시험 도장판
+    const recentDates = getRecentDates(14);
+    const dailyCells = recentDates.map((d) => {
+      const rec = state.dailyTests[d];
+      const isToday = d === today;
+      const dt = parseLocalDate(d);
+      const md = `${dt.getMonth() + 1}/${dt.getDate()}`;
+      const wd = WEEKDAYS[dt.getDay()];
+      if (rec && rec.pass) {
+        return `
+          <div class="day-stamp done ${isToday ? "today" : ""}" title="${esc(rec.weekTitle)} ${rec.score}/${rec.total}">
+            <span class="ds-date">${md}<em>${wd}</em></span>
+            <b class="ds-mark">참!</b>
+            <span class="ds-score">${rec.score}/${rec.total}</span>
+          </div>`;
+      }
+      if (rec) {
+        return `
+          <div class="day-stamp tried ${isToday ? "today" : ""}" title="${esc(rec.weekTitle)} ${rec.score}/${rec.total}">
+            <span class="ds-date">${md}<em>${wd}</em></span>
+            <b class="ds-mark">💪</b>
+            <span class="ds-score">${rec.score}/${rec.total}</span>
+          </div>`;
+      }
+      return `
+        <div class="day-stamp ${isToday ? "today" : ""}">
+          <span class="ds-date">${md}<em>${wd}</em></span>
+          <b class="ds-mark">${isToday ? "오늘" : "·"}</b>
+          <span class="ds-score">&nbsp;</span>
+        </div>`;
+    }).join("");
+
+    // 날짜별 시험 점수 기록 (최신순, 최대 30일)
+    const historyList = allDays
+      .slice()
+      .sort((a, b) => (a.date < b.date ? 1 : -1))
+      .slice(0, 30)
+      .map((rec) => {
+        const pct = rec.total ? Math.round((rec.score / rec.total) * 100) : 0;
+        const tries = Array.isArray(rec.attempts) && rec.attempts.length > 1
+          ? `<div class="sh-tries">${rec.attempts.map((a, idx) => `${idx + 1}차 ${a.score}/${a.total}`).join(" → ")}</div>`
+          : "";
+        return `
+          <div class="score-row ${rec.pass ? "pass" : "fail"}">
+            <div class="sh-left">
+              <div class="sh-date">${longDateKo(rec.date)}</div>
+              <div class="sh-week">${esc(rec.weekTitle || "영어 시험")}</div>
+              ${tries}
+            </div>
+            <div class="sh-right">
+              <div class="sh-score">${rec.score} / ${rec.total}<span>점</span></div>
+              <div class="sh-badge ${rec.pass ? "pass" : "fail"}">${rec.pass ? `🏅 통과 ${pct}%` : `💪 ${pct}%`}</div>
+            </div>
+          </div>`;
+      }).join("");
 
     const stampItems = weeks.map((w) => {
       const done = state.completed[w.id];
@@ -1018,16 +1167,29 @@
 
     shell.$app.innerHTML = `
       <div class="panel">
-        <h2>🏅 영어 주간 도장판</h2>
-        <p class="muted">주간 퀴즈를 통과하면 도장을 받아요.</p>
-        ${weeks.length
-          ? `<div class="week-stamp-grid">${stampItems}</div>`
-          : `<p class="muted" style="margin:18px 0">보호자 메뉴에서 이번 주 단어를 등록해 주세요.</p>`}
+        <h2>🏅 매일 영어 시험 도장판</h2>
+        <p class="muted">같은 주차 단어도 매일 시험 보고 도장을 모아요!</p>
+        ${streak > 0 ? `<div class="streak-pill">🔥 <b>${streak}일 연속</b> 시험 통과 중!</div>` : ""}
+        <div class="day-stamp-grid">${dailyCells}</div>
         <div class="stat-row">
-          <div class="stat"><b>${doneWeeks}</b><span>완료한 주차</span></div>
-          <div class="stat"><b>${knownCount}</b><span>외운 단어·숙어</span></div>
+          <div class="stat"><b>${passedDays}</b><span>시험 도장(일)</span></div>
+          <div class="stat"><b>${knownCount}</b><span>외운 단어</span></div>
           <div class="stat"><b>${state.stars}</b><span>모은 별</span></div>
         </div>
+      </div>
+
+      <div class="panel">
+        <h2>📋 날짜별 시험 점수 기록</h2>
+        ${historyList
+          ? `<div class="score-history">${historyList}</div>`
+          : `<p class="muted" style="margin:14px 0">아직 시험 기록이 없어요. 오늘의 영어 시험을 풀어보세요!</p>`}
+      </div>
+
+      <div class="panel">
+        <h2>📚 주차별 단어장</h2>
+        ${weeks.length
+          ? `<div class="week-stamp-grid">${stampItems}</div>`
+          : `<p class="muted" style="margin:14px 0">보호자 메뉴에서 이번 주 단어를 등록해 주세요.</p>`}
         <button class="parent-btn" data-act="en-open-parent">🔒 보호자 메뉴 (주간 단어 관리)</button>
       </div>`;
   }
@@ -1397,8 +1559,9 @@
         break;
       }
       case "en-p-reset-progress":
-        if (confirm("영어 도장, 별, 외움 기록을 모두 지울까요? (등록한 단어장은 유지돼요)")) {
+        if (confirm("영어 도장, 별, 시험 점수, 외움 기록을 모두 지울까요? (등록한 단어장은 유지돼요)")) {
           state.completed = {};
+          state.dailyTests = {};
           state.seen = {};
           state.known = {};
           state.weak = {};
@@ -1680,11 +1843,14 @@
 
   function getHeaderInfo() {
     const week = getActiveWeek();
-    const weeks = getWeeks();
+    const todayRec = state.dailyTests[todayStr()];
+    const todayText = todayRec
+      ? (todayRec.pass ? `오늘 ${todayRec.score}/${todayRec.total}점 🏅` : `오늘 ${todayRec.score}/${todayRec.total}점`)
+      : "오늘 시험 전";
     return {
       icon: "🔤",
       title: "주간 영어단어",
-      subtitle: week ? `${week.title} · ${week.words.length}개 (전체 ${weeks.length}주)` : "등록된 주차 없음",
+      subtitle: week ? `${week.title} (${week.words.length}개) · ${todayText}` : "등록된 주차 없음",
       stars: state.stars,
       firstTabLabel: "이번 주 공부",
     };

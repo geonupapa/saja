@@ -326,6 +326,58 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 4
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   font-size: 14px; color: var(--soft); margin: 4px 2px 8px;
 }
+.daily-banner {
+  border-radius: 14px; padding: 9px 12px; margin: 4px 0 8px;
+  font-size: 15px; line-height: 1.4; text-align: center;
+  border: 2px solid var(--line); background: #fffaf1;
+}
+.daily-banner.todo { background: #fff3df; border-color: #ffd99a; color: #7a4200; }
+.daily-banner.retry { background: #fff0f3; border-color: #ffb3c3; color: #b52f4f; }
+.daily-banner.done { background: #e8f9ef; border-color: #b4e8cd; color: #1f7d50; }
+
+/* 매일 시험 도장판 & 점수 기록 */
+.streak-pill {
+  display: inline-block; margin: 4px 0 6px; padding: 5px 14px; border-radius: 999px;
+  background: #fff3df; border: 2px solid #ffd99a; color: #b85600;
+  font-family: var(--font-title); font-size: 16px;
+}
+.day-stamp-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px; margin: 12px 0 8px;
+}
+.day-stamp {
+  border-radius: 14px; padding: 6px 2px; border: 2px dashed var(--line);
+  background: var(--paper); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  color: var(--soft);
+}
+.day-stamp.today { border-style: solid; border-color: var(--sun-deep); background: #fffaf1; }
+.day-stamp.done { border: 2px solid var(--berry); background: #fff0f3; color: var(--berry); }
+.day-stamp.tried { border: 2px solid #ffd99a; background: #fffaf1; color: #b85600; }
+.ds-date { font-size: 11px; line-height: 1.1; white-space: nowrap; }
+.ds-date em { font-style: normal; opacity: .75; margin-left: 1px; }
+.ds-mark { font-family: var(--font-title); font-size: 16px; line-height: 1.25; }
+.day-stamp.done .ds-mark { transform: rotate(-10deg); font-size: 17px; }
+.ds-score { font-size: 11px; font-weight: 700; line-height: 1.1; }
+
+.score-history { display: grid; gap: 8px; margin-top: 10px; text-align: left; }
+.score-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; border-radius: 14px; background: #fffaf1; border: 2px solid var(--line);
+}
+.score-row.pass { background: #f3fcf7; border-color: #c5eed9; }
+.sh-left { min-width: 0; flex: 1; }
+.sh-date { font-family: var(--font-title); font-size: 16px; color: var(--ink); }
+.sh-week { font-size: 14px; color: var(--soft); margin-top: 1px; }
+.sh-tries { font-size: 12px; color: var(--soft); margin-top: 3px; }
+.sh-right { text-align: right; flex: none; }
+.sh-score { font-family: var(--font-title); font-size: 20px; color: var(--ink); }
+.sh-score span { font-size: 14px; font-weight: 400; margin-left: 1px; }
+.sh-badge {
+  display: inline-block; margin-top: 2px; padding: 2px 8px; border-radius: 999px;
+  font-size: 12px; font-family: var(--font-title);
+}
+.sh-badge.pass { background: #e8f9ef; color: #1f7d50; }
+.sh-badge.fail { background: #ffe4ea; color: #c23a5a; }
 .mini-bar { flex: 1; max-width: 140px; height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
 .mini-bar i { display: block; height: 100%; background: var(--leaf); border-radius: 999px; transition: width .25s; }
 
@@ -491,6 +543,9 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 4
   .en-quiz-word { font-size: 30px; }
   .en-choice { font-size: 19px; }
   .week-select { font-size: 16px; }
+  .day-stamp-grid { gap: 4px; }
+  .ds-date { font-size: 10px; }
+  .ds-score { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card { transition: none; }

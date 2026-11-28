@@ -692,13 +692,16 @@
     window.scrollTo(0, 0);
   }));
 
-  // 날짜가 바뀐 채로 앱을 켜 두었을 때도 새 카드가 열리도록
+  // 날짜가 바뀐 채로 앱을 켜 두었을 때도 새 카드/오늘 시험 상태가 반영되도록
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") {
       const before = state.unlocked;
       refreshUnlock();
       if (state.unlocked !== before && subject === "saja") { mode = "cards"; render(); }
-      if (window.EnglishApp) window.EnglishApp.syncIfStale();
+      if (window.EnglishApp) {
+        window.EnglishApp.syncIfStale();
+        if (subject === "english" && !window.EnglishApp.isInActiveQuiz()) render();
+      }
     }
   });
   if (canSpeak) {
