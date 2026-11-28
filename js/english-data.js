@@ -8,6 +8,8 @@
 // 3. 아래 따옴표 안에 붙여넣고 저장하세요.
 // ============================================================
 const GOOGLE_SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQPZKPyc7VSRAWmcAkspxLpLFSZZybNDZ7ljRFfLaqU8CshjDt-XUXg9i9w_40rjt6xGVPiOdzF1qNZ/pub?output=csv";
+// 보호자 메뉴에서 바로 열어 단어를 입력할 구글 시트 편집 주소
+const GOOGLE_SHEET_EDIT_URL = "https://docs.google.com/spreadsheets/d/1a0YRQqElhWr8Et2u0QLIam5M3bjd-KrCQIr7XTXPMnM/edit";
 
 // 주간 영어 단어·숙어 기본 데이터 (방식 3: 이 파일에 주차를 직접 추가·수정할 수 있어요)
 // 앱 안의 [보호자 메뉴]에서 직접 입력하거나 공유 링크로 받은 주차도 함께 표시됩니다.

@@ -188,6 +188,10 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 4
   background: var(--paper); border: 3px solid var(--line);
   box-shadow: 0 5px 0 var(--line); transition: transform .08s;
 }
+a.btn {
+  display: flex; align-items: center; justify-content: center;
+  text-decoration: none; text-align: center;
+}
 .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--line); }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.primary { background: var(--sun); border-color: var(--sun-deep); box-shadow: 0 5px 0 var(--sun-deep); color: #5a3200; }

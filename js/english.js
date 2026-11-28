@@ -64,6 +64,7 @@
   const fresh = () => ({
     activeWeekId: null,
     sheetUrl: "",
+    sheetEditUrl: "",
     sheetWeeks: [],
     sheetSyncedAt: 0,
     customWeeks: [],
@@ -88,6 +89,7 @@
         if (!Array.isArray(merged.customWeeks)) merged.customWeeks = [];
         if (!Array.isArray(merged.hiddenBuiltins)) merged.hiddenBuiltins = [];
         if (typeof merged.sheetUrl !== "string") merged.sheetUrl = "";
+        if (typeof merged.sheetEditUrl !== "string") merged.sheetEditUrl = "";
         if (!merged.dailyTests || typeof merged.dailyTests !== "object") merged.dailyTests = {};
         return merged;
       }
@@ -160,6 +162,17 @@
     if (localUrl) return localUrl;
     const builtinUrl = typeof GOOGLE_SHEET_CSV_URL !== "undefined" ? String(GOOGLE_SHEET_CSV_URL || "").trim() : "";
     return builtinUrl;
+  }
+
+  function getConfiguredSheetEditUrl() {
+    const localEdit = (state.sheetEditUrl || "").trim();
+    if (localEdit) return localEdit;
+    const builtinEdit = typeof GOOGLE_SHEET_EDIT_URL !== "undefined" ? String(GOOGLE_SHEET_EDIT_URL || "").trim() : "";
+    if (builtinEdit) return builtinEdit;
+    const csvUrl = getConfiguredSheetUrl();
+    const m = csvUrl.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+    if (m && m[1] !== "e") return `https://docs.google.com/spreadsheets/d/${m[1]}/edit`;
+    return "";
   }
 
   function normalizeSheetUrl(input) {
@@ -616,6 +629,7 @@
   let pFormTitle = "";
   let pFormText = "";
   let pSheetInput = "";
+  let pSheetEditInput = "";
   let pSheetCopied = false;
   let pShareUrl = "";
   let pShareTitle = "";
@@ -745,7 +759,7 @@
       <div class="week-bar">
         <select class="week-select" data-act="en-week-select" aria-label="주차 선택">${weekOptions}</select>
         ${hasSheet ? `<button class="btn small sync-btn ${sheetSyncing ? "spinning" : ""}" data-act="en-sync-sheet" title="구글 시트 새로고침" ${sheetSyncing ? "disabled" : ""}>🔄</button>` : ""}
-        <button class="btn small manage-btn" data-act="en-open-parent" title="보호자 단어 관리">🔒 관리</button>
+        <button class="btn small manage-btn" data-act="en-open-parent" title="보호자 메뉴">🔒 보호자</button>
       </div>
       ${todayBadge}
       <div class="week-meta">
@@ -1201,6 +1215,7 @@
     pFormTitle = "";
     pFormText = "";
     pSheetInput = getConfiguredSheetUrl();
+    pSheetEditInput = getConfiguredSheetEditUrl();
     pSheetCopied = false;
     pShareUrl = "";
     pShareTitle = "";
@@ -1223,6 +1238,9 @@
         <div class="en-form">
           <label class="field-label">구글 시트 링크 (CSV 게시 또는 공유 링크)
             <input id="enSheetUrl" class="field-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" value="${esc(pSheetInput)}" />
+          </label>
+          <label class="field-label">단어 입력용 편집 링크 (선택 · 시트 바로 열기용)
+            <input id="enSheetEditUrl" class="field-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/.../edit" value="${esc(pSheetEditInput)}" />
           </label>
           <p class="sheet-status ${sheetStatusOk ? "ok" : "bad"}">
             ${sheetStatusMsg
@@ -1293,9 +1311,10 @@
         </div>`;
     }
 
-    // 기본: 주간 단어 관리 목록
+    // 기본: 보호자 메뉴 (주간 단어 관리)
     const weeks = getWeeks();
     const curSheetUrl = getConfiguredSheetUrl();
+    const curEditUrl = getConfiguredSheetEditUrl();
     const listHTML = weeks.map((w) => {
       const tag = w.source === "sheet"
         ? `<span class="src-tag sheet">📊 구글시트</span>`
@@ -1323,13 +1342,19 @@
     }).join("");
 
     return `
-      <h2>👨‍👩‍👧 주간 영어단어 관리</h2>
+      <h2>👨‍👩‍👧 보호자 메뉴 (영어단어)</h2>
       <div class="menu-list">
-        <button class="btn primary" data-act="en-p-sheet-open">
-          📊 구글 시트 연동 ${curSheetUrl ? `(연결됨 · ${esc(formatSyncTime(state.sheetSyncedAt))})` : "설정하기"}
+        ${curEditUrl
+          ? `<a class="btn primary" href="${esc(curEditUrl)}" target="_blank" rel="noopener noreferrer">📝 구글 시트 열어서 단어 입력하기 ↗</a>
+             <p class="muted">시트에서 단어를 입력·수정한 뒤 아래 새로고침을 누르면 바로 반영돼요.</p>`
+          : ""}
+        ${curSheetUrl
+          ? `<button class="btn ${curEditUrl ? "" : "primary"}" data-act="en-p-sheet-sync" ${sheetSyncing ? "disabled" : ""}>${sheetSyncing ? "⏳ 시트 불러오는 중..." : "🔄 구글 시트 지금 새로고침"}</button>`
+          : ""}
+        <button class="btn" data-act="en-p-sheet-open">
+          📊 구글 시트 주소 설정 ${curSheetUrl ? `(${esc(formatSyncTime(state.sheetSyncedAt))})` : ""}
         </button>
-        ${curSheetUrl ? `<button class="btn" data-act="en-p-sheet-sync" ${sheetSyncing ? "disabled" : ""}>${sheetSyncing ? "⏳ 시트 불러오는 중..." : "🔄 구글 시트 지금 새로고침"}</button>` : ""}
-        <button class="btn" data-act="en-p-new">➕ 직접 주간 단어 입력하기</button>
+        <button class="btn" data-act="en-p-new">➕ 앱에 직접 주간 단어 입력하기</button>
         <button class="btn" data-act="en-p-import-open">📥 공유 링크로 받아오기</button>
       </div>
       ${sheetStatusMsg ? `<p class="sheet-status ${sheetStatusOk ? "ok" : "bad"}" style="margin:6px 0">${esc(sheetStatusMsg)}</p>` : ""}
@@ -1368,14 +1393,18 @@
       case "en-p-sheet-open":
         pView = "sheet";
         pSheetInput = getConfiguredSheetUrl();
+        pSheetEditInput = getConfiguredSheetEditUrl();
         pSheetCopied = false;
         pNotice = "";
         shell.renderParent();
         break;
       case "en-p-sheet-save": {
         const inp = document.getElementById("enSheetUrl");
+        const editInp = document.getElementById("enSheetEditUrl");
         const raw = (inp ? inp.value : pSheetInput).trim();
+        const rawEdit = (editInp ? editInp.value : pSheetEditInput).trim();
         pSheetInput = raw;
+        pSheetEditInput = rawEdit;
         pNotice = "";
         pSheetCopied = false;
         if (!raw) {
@@ -1392,6 +1421,7 @@
           return;
         }
         state.sheetUrl = normalized;
+        state.sheetEditUrl = rawEdit;
         pSheetInput = normalized;
         save();
         shell.renderParent();
@@ -1597,6 +1627,8 @@
       pFormTitle = e.target.value;
     } else if (e.target && e.target.id === "enSheetUrl") {
       pSheetInput = e.target.value;
+    } else if (e.target && e.target.id === "enSheetEditUrl") {
+      pSheetEditInput = e.target.value;
     }
   }
 
