@@ -15,21 +15,26 @@
 <body>
   <header class="top">
     <div class="brand">
-      <span class="brand-icon">📚</span>
+      <span id="brandIcon" class="brand-icon">📚</span>
       <div>
-        <h1>하루 다섯 사자성어</h1>
+        <h1 id="brandTitle">하루 다섯 사자성어</h1>
         <p id="dayLabel" class="day-label"></p>
       </div>
     </div>
     <div class="stars" title="모은 별"><span>⭐</span><b id="starCount">0</b></div>
   </header>
 
+  <div class="subject-bar" role="tablist" aria-label="공부 과목 선택">
+    <button class="subj-btn active" data-subject="saja" role="tab" aria-selected="true">📚 사자성어</button>
+    <button class="subj-btn" data-subject="english" role="tab" aria-selected="false">🔤 영어단어</button>
+  </div>
+
   <main id="app" aria-live="polite"></main>
 
   <nav class="tabs" role="tablist">
-    <button class="tab" data-view="today" role="tab"><span>📖</span>오늘 공부</button>
-    <button class="tab" data-view="review" role="tab"><span>🔁</span>복습</button>
-    <button class="tab" data-view="stamps" role="tab"><span>🏅</span>도장판</button>
+    <button class="tab" data-view="today" role="tab"><span>📖</span><b id="firstTabText">오늘 공부</b></button>
+    <button class="tab" data-view="review" role="tab"><span>🔁</span><b>복습</b></button>
+    <button class="tab" data-view="stamps" role="tab"><span>🏅</span><b>도장판</b></button>
   </nav>
 
   <div id="modal" class="modal" hidden>
@@ -42,6 +47,8 @@
   <div id="confetti" class="confetti" aria-hidden="true"></div>
 
   <script src="js/data.js"></script>
+  <script src="js/english-data.js"></script>
+  <script src="js/english.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

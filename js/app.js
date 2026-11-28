@@ -52,14 +52,17 @@
   };
   const pick = (arr, n) => shuffle(arr).slice(0, n);
 
-  function speak(text) {
+  function speak(text, lang = "ko-KR") {
     if (!canSpeak) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "ko-KR";
+    u.lang = lang;
     u.rate = 0.85;
-    const ko = window.speechSynthesis.getVoices().find((v) => v.lang && v.lang.startsWith("ko"));
-    if (ko) u.voice = ko;
+    const prefix = lang.slice(0, 2).toLowerCase();
+    const voices = window.speechSynthesis.getVoices();
+    const exact = voices.find((v) => v.lang && v.lang.toLowerCase() === lang.toLowerCase());
+    const match = exact || voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+    if (match) u.voice = match;
     window.speechSynthesis.speak(u);
   }
 
@@ -76,6 +79,14 @@
       setTimeout(() => el.remove(), 4200);
     }
   }
+
+  // ---------- 과목 전환 (사자성어 / 영어단어) ----------
+  const SUBJECT_KEY = "saja-subject-v1";
+  let subject = "saja";
+  try {
+    const savedSubj = localStorage.getItem(SUBJECT_KEY);
+    if (savedSubj === "english" || savedSubj === "saja") subject = savedSubj;
+  } catch (e) { /* 무시 */ }
 
   // ---------- 화면 상태 ----------
   let view = "today";
@@ -268,10 +279,11 @@
 
   function answer(v) {
     if (!quiz || quiz.answered) return;
-    const q = quiz.list[quiz.i];
-    quiz.answered = v;
+    const curQuiz = quiz;
+    const q = curQuiz.list[curQuiz.i];
+    curQuiz.answered = v;
     if (v === q.answer) {
-      quiz.score += 1;
+      curQuiz.score += 1;
       state.stars += 1;
       state.known[q.it.id] = true;
       delete state.weak[q.it.id];
@@ -279,7 +291,9 @@
       updateHeader();
       speak("딩동댕");
       renderQuiz();
-      setTimeout(nextQuestion, 1100);
+      setTimeout(() => {
+        if (quiz === curQuiz && quiz.answered) nextQuestion();
+      }, 1100);
     } else {
       state.weak[q.it.id] = true;
       save();
@@ -406,6 +420,8 @@
         <div class="pin-dots ${p.bad ? "bad" : ""}">${dots}</div>
         <p class="pin-msg bad">${p.msg || "&nbsp;"}</p>
         <div class="keypad">${keys}</div>`;
+    } else if (subject === "english" && window.EnglishApp) {
+      body = window.EnglishApp.renderParentMenu();
     } else {
       const canOpenNext = state.completed[dayIdx()] && state.unlocked < TOTAL_DAYS;
       body = `
@@ -439,10 +455,13 @@
 
   function parentAction(act, el) {
     const p = parent;
+    if (act === "pin") return pinInput(el.dataset.v);
+    if (act === "pin-del") { p.buf = p.buf.slice(0, -1); return renderParent(); }
+    if (act === "parent-close") return closeModal();
+    if (subject === "english" && window.EnglishApp && act.startsWith("en-p-")) {
+      return window.EnglishApp.handleParentAction(act, el);
+    }
     switch (act) {
-      case "pin": pinInput(el.dataset.v); break;
-      case "pin-del": p.buf = p.buf.slice(0, -1); renderParent(); break;
-      case "parent-close": closeModal(); break;
       case "open-next":
         if (!(state.completed[dayIdx()] && state.unlocked < TOTAL_DAYS)) return;
         state.completed[dayIdx()].date = "0000-00-00";
@@ -469,6 +488,19 @@
     renderModal();
     $modal.hidden = false;
   }
+  function openCustomModal(html) {
+    parent = null;
+    modalItem = null;
+    $modal.classList.add("parent-modal");
+    $modalBody.innerHTML = html;
+    $modal.hidden = false;
+  }
+  function showModal() {
+    parent = null;
+    modalItem = null;
+    $modal.classList.remove("parent-modal");
+    $modal.hidden = false;
+  }
   function renderModal() {
     $modalBody.innerHTML = cardHTML(modalItem, { isFlipped: modalFlipped });
   }
@@ -477,19 +509,69 @@
     $modal.classList.remove("parent-modal");
     modalItem = null;
     parent = null;
+    if (window.EnglishApp) window.EnglishApp.clearModalState();
     if (canSpeak) window.speechSynthesis.cancel();
   }
 
   // ---------- 공통 ----------
+  function setActiveTab(v) {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === v));
+  }
+
   function updateHeader() {
+    document.querySelectorAll(".subj-btn").forEach((b) => {
+      const on = b.dataset.subject === subject;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+
+    if (subject === "english" && window.EnglishApp) {
+      const info = window.EnglishApp.getHeaderInfo();
+      document.getElementById("brandIcon").textContent = info.icon;
+      document.getElementById("brandTitle").textContent = info.title;
+      document.getElementById("dayLabel").textContent = info.subtitle;
+      document.getElementById("starCount").textContent = info.stars;
+      document.getElementById("firstTabText").textContent = info.firstTabLabel;
+      return;
+    }
+
+    document.getElementById("brandIcon").textContent = "📚";
+    document.getElementById("brandTitle").textContent = "하루 다섯 사자성어";
     document.getElementById("starCount").textContent = state.stars;
     const d = dayIdx();
     document.getElementById("dayLabel").textContent = `${d + 1}일째 공부 · 전체 ${TOTAL_DAYS}일`;
+    document.getElementById("firstTabText").textContent = "오늘 공부";
+  }
+
+  function switchSubject(next) {
+    if (next !== "saja" && next !== "english") return;
+    if (next === subject) return;
+    const inQuiz = subject === "english"
+      ? (window.EnglishApp && window.EnglishApp.isInActiveQuiz())
+      : (mode === "quiz" && quiz && !quiz.ended);
+    if (inQuiz && !confirm("풀던 퀴즈를 그만하고 과목을 바꿀까요?")) return;
+    if (subject === "saja") {
+      if (mode === "quiz") { mode = "cards"; quiz = null; }
+      if (mode === "cards-again") mode = "cards";
+      flipped = false;
+    } else if (window.EnglishApp) {
+      window.EnglishApp.setView(window.EnglishApp.getView());
+    }
+    if (canSpeak) window.speechSynthesis.cancel();
+    subject = next;
+    try { localStorage.setItem(SUBJECT_KEY, subject); } catch (e) { /* 무시 */ }
+    render();
+    if (subject === "english" && window.EnglishApp) window.EnglishApp.syncIfStale();
+    window.scrollTo(0, 0);
   }
 
   function render() {
+    if (subject === "english" && window.EnglishApp) {
+      window.EnglishApp.render();
+      return;
+    }
     updateHeader();
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
+    setActiveTab(view);
     if (view === "today") renderToday();
     else if (view === "review") renderReview();
     else renderStamps();
@@ -502,6 +584,9 @@
 
   // ---------- 이벤트 ----------
   $app.addEventListener("click", (e) => {
+    if (subject === "english" && window.EnglishApp) {
+      return window.EnglishApp.handleAppClick(e);
+    }
     const el = e.target.closest("[data-act]");
     if (!el || el.disabled) return;
     const act = el.dataset.act;
@@ -554,15 +639,29 @@
     }
   });
 
+  $app.addEventListener("change", (e) => {
+    if (subject === "english" && window.EnglishApp) {
+      window.EnglishApp.handleAppChange(e);
+    }
+  });
+
   $modal.addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]");
     if (e.target === $modal || e.target.closest(".modal-close")) return closeModal();
     if (!el || el.disabled) return;
     if (parent) return parentAction(el.dataset.act, el);
+    if (subject === "english" && window.EnglishApp) return window.EnglishApp.handleModalClick(e);
     if (el.dataset.act === "say") { e.stopPropagation(); sayItem(+el.dataset.id, false); }
     else if (el.dataset.act === "sayall") { e.stopPropagation(); sayItem(+el.dataset.id, true); }
     else if (el.dataset.act === "flip") { modalFlipped = !modalFlipped; renderModal(); }
   });
+
+  $modal.addEventListener("input", (e) => {
+    if (subject === "english" && window.EnglishApp) {
+      window.EnglishApp.handleModalInput(e);
+    }
+  });
+
   document.addEventListener("keydown", (e) => {
     if ($modal.hidden) return;
     if (e.key === "Escape") closeModal();
@@ -572,7 +671,18 @@
     }
   });
 
+  document.querySelectorAll(".subj-btn").forEach((b) => b.addEventListener("click", () => {
+    switchSubject(b.dataset.subject);
+  }));
+
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+    if (subject === "english" && window.EnglishApp) {
+      if (window.EnglishApp.isInActiveQuiz() && !confirm("퀴즈를 그만할까요?")) return;
+      window.EnglishApp.setView(t.dataset.view);
+      render();
+      window.scrollTo(0, 0);
+      return;
+    }
     if (mode === "quiz" && quiz && !quiz.ended && !confirm("퀴즈를 그만할까요?")) return;
     if (mode === "quiz") { mode = "cards"; quiz = null; }
     if (mode === "cards-again") mode = "cards";
@@ -587,11 +697,41 @@
     if (document.visibilityState === "visible") {
       const before = state.unlocked;
       refreshUnlock();
-      if (state.unlocked !== before) { mode = "cards"; render(); }
+      if (state.unlocked !== before && subject === "saja") { mode = "cards"; render(); }
+      if (window.EnglishApp) window.EnglishApp.syncIfStale();
     }
   });
-  if (canSpeak) window.speechSynthesis.getVoices(); // 목소리 목록 미리 불러오기
+  if (canSpeak) {
+    window.speechSynthesis.getVoices(); // 목소리 목록 미리 불러오기
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  }
+
+  // 영어 모듈 초기화
+  if (window.EnglishApp) {
+    window.EnglishApp.init({
+      $app,
+      $modal,
+      $modalBody,
+      canSpeak,
+      speak,
+      confetti,
+      updateHeader,
+      setActiveTab,
+      openParent,
+      renderParent,
+      openCustomModal,
+      showModal,
+      closeModal,
+      switchSubject,
+      getSubject: () => subject,
+    });
+    window.addEventListener("hashchange", () => window.EnglishApp.checkImportHash());
+  }
 
   refreshUnlock();
   render();
+  if (window.EnglishApp) {
+    window.EnglishApp.checkImportHash();
+    window.EnglishApp.syncIfStale();
+  }
 })();
