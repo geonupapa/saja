@@ -27,14 +27,15 @@
   <div class="subject-bar" role="tablist" aria-label="공부 과목 선택">
     <button class="subj-btn active" data-subject="saja" role="tab" aria-selected="true">📚 사자성어</button>
     <button class="subj-btn" data-subject="english" role="tab" aria-selected="false">🔤 영어단어</button>
+    <button class="subj-btn" data-subject="reading" role="tab" aria-selected="false">📖 금주의 독서</button>
   </div>
 
   <main id="app" aria-live="polite"></main>
 
   <nav class="tabs" role="tablist">
-    <button class="tab" data-view="today" role="tab"><span>📖</span><b id="firstTabText">오늘 공부</b></button>
-    <button class="tab" data-view="review" role="tab"><span>🔁</span><b>복습</b></button>
-    <button class="tab" data-view="stamps" role="tab"><span>🏅</span><b>도장판</b></button>
+    <button class="tab" data-view="today" role="tab"><span id="firstTabIcon">📖</span><b id="firstTabText">오늘 공부</b></button>
+    <button class="tab" data-view="review" role="tab"><span id="secondTabIcon">🔁</span><b id="secondTabText">복습</b></button>
+    <button class="tab" data-view="stamps" role="tab"><span id="thirdTabIcon">🏅</span><b id="thirdTabText">도장판</b></button>
   </nav>
 
   <div id="modal" class="modal" hidden>
@@ -49,6 +50,8 @@
   <script src="js/data.js"></script>
   <script src="js/english-data.js"></script>
   <script src="js/english.js"></script>
+  <script src="js/reading-data.js"></script>
+  <script src="js/reading.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

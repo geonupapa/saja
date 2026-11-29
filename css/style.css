@@ -77,14 +77,15 @@ main { max-width: 560px; margin: 0 auto; padding: 8px 16px 24px; }
 
 /* ---------- 과목 전환 ---------- */
 .subject-bar {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
   max-width: 560px; margin: 2px auto 6px; padding: 0 16px;
 }
 .subj-btn {
-  padding: 9px 10px; border-radius: 16px;
-  font-family: var(--font-title); font-size: 17px; color: var(--soft);
+  padding: 9px 4px; border-radius: 16px;
+  font-family: var(--font-title); font-size: 15px; color: var(--soft);
   background: var(--paper); border: 2px solid var(--line);
   box-shadow: 0 3px 0 var(--line); transition: transform .08s, background .15s;
+  white-space: nowrap;
 }
 .subj-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
 .subj-btn.active {
@@ -523,6 +524,49 @@ a.btn {
 }
 .preview-chip small { font-weight: 400; color: var(--soft); margin-left: 4px; }
 
+/* ---------- 금주의 독서 ---------- */
+.reading-week-pill {
+  flex: 1; min-width: 0; min-height: 46px; padding: 8px 14px;
+  border-radius: 16px; border: 3px solid var(--line); background: var(--paper);
+  font-family: var(--font-title); font-size: 17px; color: var(--ink);
+  box-shadow: 0 4px 0 var(--line); display: flex; align-items: center; gap: 6px;
+}
+.reading-hero { padding: 16px 14px; margin-bottom: 14px; }
+.bk-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 28px; margin-bottom: 8px; }
+.bk-slot { transition: transform .15s; }
+.bk-slot.filled { transform: scale(1.06); }
+.reading-goal-txt { font-size: 17px; margin: 0; }
+.book-form-panel { text-align: left; }
+.book-form-panel h2 { text-align: center; margin-bottom: 10px; }
+.bk-ta { font-family: var(--font-body); font-size: 16px; }
+.star-picker { display: flex; gap: 6px; }
+.star-pick {
+  width: 44px; height: 44px; border-radius: 12px; font-size: 24px;
+  background: #fffaf1; border: 2px solid var(--line);
+  display: grid; place-items: center;
+}
+.star-pick.on { background: #fff3df; border-color: var(--sun); }
+
+.book-list { display: grid; gap: 10px; }
+.book-card {
+  width: 100%; text-align: left; background: var(--paper);
+  border: 3px solid var(--line); border-radius: 18px; padding: 14px;
+  box-shadow: 0 4px 0 var(--line); display: grid; gap: 4px;
+}
+.book-card:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+.bc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bc-title { font-family: var(--font-title); font-size: 20px; color: var(--ink); }
+.bc-sync { font-size: 12px; padding: 2px 8px; border-radius: 999px; font-weight: 700; flex: none; }
+.bc-sync.ok { background: #e8f9ef; color: #1f7d50; }
+.bc-sync.local { background: #fff3df; color: #8a5600; }
+.bc-meta { font-size: 14px; color: var(--soft); }
+.bc-snip {
+  margin: 2px 0 0; font-size: 15px; color: var(--ink); line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.book-detail .bd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.book-detail .bd-head h2 { margin: 0; font-size: 23px; text-align: left; }
+
 /* ---------- 축하 ---------- */
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 .confetti i {
@@ -550,6 +594,8 @@ a.btn {
   .day-stamp-grid { gap: 4px; }
   .ds-date { font-size: 10px; }
   .ds-score { font-size: 10px; }
+  .subj-btn { font-size: 13px; padding: 8px 2px; }
+  .reading-week-pill { font-size: 15px; padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card { transition: none; }
