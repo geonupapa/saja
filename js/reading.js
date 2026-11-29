@@ -544,7 +544,7 @@ function doPost(e) {
     const curEdit = getEditUrl();
 
     if (pView === "setup") {
-      const goalOpts = [3, 5, 7, 10].map((g) =>
+      const goalOpts = [1, 2, 3, 5, 7, 10].map((g) =>
         `<button type="button" class="chip ${pGoalInput === g ? "on" : ""}" data-act="bk-p-goal" data-v="${g}">${g}권</button>`
       ).join("");
 
