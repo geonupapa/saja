@@ -758,8 +758,7 @@
     shell.$app.innerHTML = `
       <div class="week-bar">
         <select class="week-select" data-act="en-week-select" aria-label="주차 선택">${weekOptions}</select>
-        ${hasSheet ? `<button class="btn small sync-btn ${sheetSyncing ? "spinning" : ""}" data-act="en-sync-sheet" title="구글 시트 새로고침" ${sheetSyncing ? "disabled" : ""}>🔄</button>` : ""}
-        <button class="btn small manage-btn" data-act="en-open-parent" title="보호자 메뉴">🔒 보호자</button>
+        ${hasSheet ? `<button class="icon-btn sync-btn ${sheetSyncing ? "spinning" : ""}" data-act="en-sync-sheet" title="구글 시트 새로고침" aria-label="구글 시트 새로고침" ${sheetSyncing ? "disabled" : ""}>🔄</button>` : ""}
       </div>
       ${todayBadge}
       <div class="week-meta">

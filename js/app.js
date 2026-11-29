@@ -192,6 +192,13 @@
       ${firstTime ? `<div class="panel"><p>👋 안녕! 사자성어는 <b class="nw">네 글자로 된</b> <b class="nw">지혜로운 말</b>이에요.</p><p>카드를 눌러 뜻을 보고, 다 외우면 퀴즈를 풀어요!</p></div>` : ""}
       <div class="progress">${dots}</div>
       ${cardHTML(it, { num: `${pos + 1} / ${items.length}`, isFlipped: flipped })}
+      <div id="sajaControls">
+        ${sajaControlsHTML(pos, items.length, allSeen)}
+      </div>`;
+  }
+
+  function sajaControlsHTML(pos, len, allSeen) {
+    return `
       ${flipped ? `
         <div class="row">
           <button class="btn again" data-act="weak">🔁 다시 볼래요</button>
@@ -200,7 +207,7 @@
         <div class="row">
           <button class="btn nav-arrow" data-act="prev" ${pos === 0 ? "disabled" : ""} aria-label="이전 카드">◀</button>
           <button class="btn primary" data-act="flip">🙌 뜻 보기</button>
-          <button class="btn nav-arrow" data-act="next" ${pos === items.length - 1 ? "disabled" : ""} aria-label="다음 카드">▶</button>
+          <button class="btn nav-arrow" data-act="next" ${pos === len - 1 ? "disabled" : ""} aria-label="다음 카드">▶</button>
         </div>`}
       <div class="row">
         <button class="btn block ${allSeen ? "primary" : "lock"}" data-act="start-quiz" ${allSeen ? "" : "disabled"}>
@@ -639,14 +646,26 @@
     switch (act) {
       case "say": e.stopPropagation(); sayItem(+el.dataset.id, false); break;
       case "sayall": e.stopPropagation(); sayItem(+el.dataset.id, true); break;
-      case "flip":
+      case "flip": {
         flipped = !flipped;
         if (flipped) {
           state.seen[cur.id] = true;
           save();
         }
-        renderToday();
+        const cardEl = $app.querySelector(".card");
+        const ctrlEl = document.getElementById("sajaControls");
+        if (cardEl && ctrlEl) {
+          cardEl.classList.toggle("flipped", flipped);
+          const pos = Math.min(state.pos, items.length - 1);
+          const allSeen = items.every((x) => state.seen[x.id]);
+          ctrlEl.innerHTML = sajaControlsHTML(pos, items.length, allSeen);
+          const dot = $app.querySelector(`.dot[data-i="${pos}"]`);
+          if (dot && flipped && !state.known[cur.id]) dot.classList.add("seen");
+        } else {
+          renderToday();
+        }
         break;
+      }
       case "prev": moveCard(-1); break;
       case "next": moveCard(1); break;
       case "goto": state.pos = +el.dataset.i; flipped = false; save(); render(); break;
@@ -710,7 +729,12 @@
     if (subject === "reading" && window.ReadingApp) return window.ReadingApp.handleModalClick(e);
     if (el.dataset.act === "say") { e.stopPropagation(); sayItem(+el.dataset.id, false); }
     else if (el.dataset.act === "sayall") { e.stopPropagation(); sayItem(+el.dataset.id, true); }
-    else if (el.dataset.act === "flip") { modalFlipped = !modalFlipped; renderModal(); }
+    else if (el.dataset.act === "flip") {
+      modalFlipped = !modalFlipped;
+      const cardEl = $modalBody.querySelector(".card");
+      if (cardEl) cardEl.classList.toggle("flipped", modalFlipped);
+      else renderModal();
+    }
   });
 
   $modal.addEventListener("input", (e) => {
@@ -733,6 +757,15 @@
   document.querySelectorAll(".subj-btn").forEach((b) => b.addEventListener("click", () => {
     switchSubject(b.dataset.subject);
   }));
+
+  const $parentTrigger = document.getElementById("parentTrigger");
+  if ($parentTrigger) {
+    $parentTrigger.addEventListener("click", () => {
+      if (subject === "english" && window.EnglishApp) window.EnglishApp.clearModalState();
+      if (subject === "reading" && window.ReadingApp) window.ReadingApp.clearModalState();
+      openParent();
+    });
+  }
 
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
     if (subject === "english" && window.EnglishApp) {

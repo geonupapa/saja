@@ -364,8 +364,7 @@ function doPost(e) {
     shell.$app.innerHTML = `
       <div class="week-bar">
         <div class="reading-week-pill">📅 금주의 독서 · <b>${esc(curWeekLabel)}</b></div>
-        ${hasScript ? `<button class="btn small sync-btn ${syncing ? "spinning" : ""}" data-act="bk-sync" title="구글 시트 동기화" ${syncing ? "disabled" : ""}>🔄</button>` : ""}
-        <button class="btn small manage-btn" data-act="bk-open-parent" title="보호자 메뉴">🔒 보호자</button>
+        ${hasScript ? `<button class="icon-btn sync-btn ${syncing ? "spinning" : ""}" data-act="bk-sync" title="구글 시트 동기화" aria-label="구글 시트 동기화" ${syncing ? "disabled" : ""}>🔄</button>` : ""}
       </div>
 
       <div class="panel reading-hero">
@@ -375,7 +374,7 @@ function doPost(e) {
             ? `🎉 대단해요! 이번 주 목표 <b>${goal}권</b>을 달성했어요! (총 <b>${thisWeek.length}권</b>)`
             : `이번 주 <b>${thisWeek.length}권</b> / 목표 <b>${goal}권</b> 읽었어요!`}
         </p>
-        ${!hasScript ? `<p class="muted" style="font-size:13px;margin-top:4px">💡 구글 시트 자동 저장은 <b>🔒 보호자 메뉴</b>에서 1회 연결해 주세요.</p>` : ""}
+        ${!hasScript ? `<p class="muted" style="font-size:13px;margin-top:4px">💡 구글 시트 자동 저장은 상단 <b>⚙️</b> 메뉴에서 연결할 수 있어요.</p>` : ""}
       </div>
 
       <div class="panel book-form-panel">
