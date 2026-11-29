@@ -14,7 +14,12 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(STORE_KEY));
-      if (s && typeof s.unlocked === "number") return Object.assign(fresh(), s);
+      if (s && typeof s === "object" && typeof s.unlocked === "number") {
+        const merged = Object.assign(fresh(), s);
+        // 틀린(weak) 항목이 외움(known)에도 남아있던 기존 상태 자동 보정
+        Object.keys(merged.weak || {}).forEach((k) => { delete merged.known[k]; });
+        return merged;
+      }
     } catch (e) { /* 저장소를 쓸 수 없으면 새로 시작 */ }
     return fresh();
   }
@@ -182,7 +187,7 @@
     const it = items[pos];
     const allSeen = items.every((x) => state.seen[x.id]);
     const dots = items.map((x, i) => {
-      const cls = state.known[x.id] ? "known" : state.seen[x.id] ? "seen" : "";
+      const cls = state.known[x.id] ? "known" : state.weak[x.id] ? "weak-dot" : state.seen[x.id] ? "seen" : "";
       return `<button class="dot ${cls} ${i === pos ? "current" : ""}" data-act="goto" data-i="${i}" aria-label="${i + 1}번째 카드">${state.known[x.id] ? "✓" : i + 1}</button>`;
     }).join("");
 
@@ -256,7 +261,7 @@
     const pool = kind === "today" ? itemsOfDay(dayIdx()) : learnedItems();
     const targets = kind === "today" ? shuffle(pool) : pick(pool, 5);
     const distractPool = learnedItems();
-    quiz = { kind, list: targets.map((it) => makeQuestion(it, distractPool)), i: 0, score: 0, answered: null };
+    quiz = { kind, list: targets.map((it) => makeQuestion(it, distractPool)), i: 0, score: 0, wrongs: [], answered: null };
     view = "today";
     mode = "quiz";
     render();
@@ -310,6 +315,8 @@
       }, 1100);
     } else {
       state.weak[q.it.id] = true;
+      delete state.known[q.it.id];
+      curQuiz.wrongs.push(q.it);
       save();
       renderQuiz();
     }
@@ -341,12 +348,19 @@
       msg = `<p>복습 최고! 별을 모았어요.</p>`;
     }
     const canDoMore = kind === "today" && pass && state.unlocked < TOTAL_DAYS;
+    const wrongBox = quiz.wrongs && quiz.wrongs.length
+      ? `<div class="wrong-summary">
+           <h4>❌ 틀린 사자성어 (${quiz.wrongs.length}개)</h4>
+           <ul>${quiz.wrongs.map((w) => `<li><b>${w.w}</b> — ${w.m}</li>`).join("")}</ul>
+         </div>`
+      : "";
     $app.innerHTML = `
       <div class="panel">
         <div class="huge">${face}</div>
         <h2>${list.length}문제 중 ${score}개 정답!</h2>
         <p>${"⭐".repeat(score)}${"☆".repeat(list.length - score)}</p>
         ${msg}
+        ${wrongBox}
       </div>
       ${kind === "today" && !pass
         ? `<div class="row"><button class="btn" data-act="back-cards">📖 카드 다시 보기</button><button class="btn primary" data-act="retry-quiz">🎯 다시 도전</button></div>`

@@ -395,6 +395,14 @@ a.btn {
 .sh-date { font-family: var(--font-title); font-size: 16px; color: var(--ink); }
 .sh-week { font-size: 14px; color: var(--soft); margin-top: 1px; }
 .sh-tries { font-size: 12px; color: var(--soft); margin-top: 3px; }
+.sh-wrongs { font-size: 12px; color: #c23a5a; margin-top: 2px; line-height: 1.35; }
+.wrong-summary {
+  margin-top: 14px; padding: 12px 14px; border-radius: 14px;
+  background: #fff0f3; border: 2px solid #ffb3c3; text-align: left;
+}
+.wrong-summary h4 { margin: 0 0 6px; font-family: var(--font-title); font-size: 16px; color: #c23a5a; font-weight: 400; }
+.wrong-summary ul { margin: 0; padding-left: 18px; font-size: 15px; line-height: 1.55; }
+.wrong-summary li { margin: 2px 0; }
 .sh-right { text-align: right; flex: none; }
 .sh-score { font-family: var(--font-title); font-size: 20px; color: var(--ink); }
 .sh-score span { font-size: 14px; font-weight: 400; margin-left: 1px; }

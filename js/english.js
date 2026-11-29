@@ -91,15 +91,17 @@
         if (typeof merged.sheetUrl !== "string") merged.sheetUrl = "";
         if (typeof merged.sheetEditUrl !== "string") merged.sheetEditUrl = "";
         if (!merged.dailyTests || typeof merged.dailyTests !== "object") merged.dailyTests = {};
+        // 틀린(weak) 단어가 외움(known)에도 남아있던 기존 상태 자동 보정
+        Object.keys(merged.weak || {}).forEach((k) => { delete merged.known[k]; });
         return merged;
       }
     } catch (e) { /* 무시 */ }
     return fresh();
   }
 
-  function recordDailyTest({ weekId, weekTitle, score, total, pass }) {
+  function recordDailyTest({ weekId, weekTitle, score, total, pass, wrongTerms = [] }) {
     const d = todayStr();
-    const attempt = { time: nowTimeStr(), weekId, weekTitle, score, total, pass };
+    const attempt = { time: nowTimeStr(), weekId, weekTitle, score, total, pass, wrongs: wrongTerms };
     const prev = state.dailyTests[d];
     const attempts = prev && Array.isArray(prev.attempts) ? prev.attempts.slice() : [];
     attempts.push(attempt);
@@ -110,25 +112,33 @@
 
     state.dailyTests[d] = {
       date: d,
-      weekId: isBetter ? weekId : prev.weekId,
-      weekTitle: isBetter ? weekTitle : prev.weekTitle,
-      score: isBetter ? score : prev.score,
-      total: isBetter ? total : prev.total,
-      pass: !!(pass || (prev && prev.pass)),
+      weekId,
+      weekTitle,
+      score,
+      total,
+      pass,
+      bestScore: isBetter ? score : (prev.bestScore ?? prev.score),
+      bestTotal: isBetter ? total : (prev.bestTotal ?? prev.total),
+      bestPass: !!(pass || (prev && (prev.bestPass ?? prev.pass))),
+      wrongs: wrongTerms,
       attempts,
     };
+  }
+
+  function isDayPassed(rec) {
+    return !!(rec && (rec.bestPass !== undefined ? rec.bestPass : rec.pass));
   }
 
   function getDailyStreak() {
     let streak = 0;
     const cur = new Date();
     const todayRec = state.dailyTests[dateStrOf(cur)];
-    if (!todayRec || !todayRec.pass) {
+    if (!isDayPassed(todayRec)) {
       cur.setDate(cur.getDate() - 1);
     }
     while (true) {
       const rec = state.dailyTests[dateStrOf(cur)];
-      if (rec && rec.pass) {
+      if (isDayPassed(rec)) {
         streak += 1;
         cur.setDate(cur.getDate() - 1);
       } else {
@@ -743,16 +753,22 @@
     const hasSheet = !!getConfiguredSheetUrl();
     const today = todayStr();
     const todayRec = state.dailyTests[today];
-    const todayBadge = todayRec
-      ? (todayRec.pass
-        ? `<div class="daily-banner done">🏅 <b>오늘(${shortDateKo(today)}) 시험 완료!</b> 최고 <b>${todayRec.score}/${todayRec.total}점</b> (${todayRec.attempts.length}회)</div>`
-        : `<div class="daily-banner retry">💪 <b>오늘(${shortDateKo(today)}) 최고 ${todayRec.score}/${todayRec.total}점</b> · 다시 도전해서 오늘 도장을 받아요!</div>`)
-      : `<div class="daily-banner todo">📅 <b>오늘(${shortDateKo(today)}) 영어 시험</b>을 아직 안 봤어요! 매일 한 번 시험 봐요!</div>`;
+    const weekAttempts = todayRec && Array.isArray(todayRec.attempts)
+      ? todayRec.attempts.filter((a) => a.weekId === week.id)
+      : [];
+    const latestWeekTry = weekAttempts.length ? weekAttempts[weekAttempts.length - 1] : null;
+    const weekPassedToday = weekAttempts.some((a) => a.pass);
+
+    const todayBadge = latestWeekTry
+      ? (latestWeekTry.pass
+        ? `<div class="daily-banner done">🏅 <b>오늘(${shortDateKo(today)}) 시험 통과!</b> 최근 <b>${latestWeekTry.score}/${latestWeekTry.total}점</b> (${weekAttempts.length}회)</div>`
+        : `<div class="daily-banner retry">💪 <b>오늘(${shortDateKo(today)}) 최근 ${latestWeekTry.score}/${latestWeekTry.total}점</b>${weekPassedToday ? " (오늘 통과함)" : " · 다시 도전해 봐요!"}</div>`)
+      : `<div class="daily-banner todo">📅 <b>오늘(${shortDateKo(today)}) ${esc(week.title)} 시험</b>을 아직 안 봤어요!</div>`;
 
     const quizBtnLabel = !canQuiz
       ? "🔒 단어가 2개 이상 있어야 시험이 열려요"
-      : todayRec
-        ? `🎯 오늘 시험 다시 보기 (${items.length}문제 · 최고 ${todayRec.score}/${todayRec.total}점)`
+      : latestWeekTry
+        ? `🎯 오늘 시험 다시 보기 (${items.length}문제 · 최근 ${latestWeekTry.score}/${latestWeekTry.total}점)`
         : `🎯 오늘의 영어 시험 보기! (${items.length}문제)`;
 
     shell.$app.innerHTML = `
@@ -904,6 +920,7 @@
       list: targets.map((it) => makeQuestion(it, pool)),
       i: 0,
       score: 0,
+      wrongs: [],
       answered: null,
       ended: false,
     };
@@ -989,7 +1006,10 @@
     } else {
       state.seen[q.it.key] = true;
       state.weak[q.it.key] = true;
+      delete state.known[q.it.key];
+      curQuiz.wrongs.push(q.it);
       save();
+      shell.updateHeader();
       renderQuiz();
     }
   }
@@ -1009,12 +1029,14 @@
     const pct = list.length ? Math.round((score / list.length) * 100) : 0;
 
     if (kind === "week" && weekId && !quiz.ended) {
-      recordDailyTest({ weekId, weekTitle, score, total: list.length, pass });
+      const wrongTerms = (quiz.wrongs || []).map((w) => w.en);
+      recordDailyTest({ weekId, weekTitle, score, total: list.length, pass, wrongTerms });
       if (pass) {
         const prev = state.completed[weekId];
         state.completed[weekId] = {
           date: todayStr(),
-          score: prev ? Math.max(prev.score, score) : score,
+          score,
+          bestScore: prev ? Math.max(prev.bestScore ?? prev.score, score) : score,
           total: list.length,
         };
       }
@@ -1037,6 +1059,12 @@
     const starsDisplay = list.length <= 10
       ? "⭐".repeat(score) + "☆".repeat(list.length - score)
       : `⭐ × ${score}`;
+    const wrongBox = quiz.wrongs && quiz.wrongs.length
+      ? `<div class="wrong-summary">
+           <h4>❌ 틀린 단어 (${quiz.wrongs.length}개 · 복습 헷갈려요에 저장됨)</h4>
+           <ul>${quiz.wrongs.map((w) => `<li><b>${esc(w.en)}</b> — ${esc(w.ko)}</li>`).join("")}</ul>
+         </div>`
+      : "";
 
     shell.$app.innerHTML = `
       <div class="panel">
@@ -1044,6 +1072,7 @@
         <h2>${list.length}문제 중 ${score}개 정답! (${pct}%)</h2>
         <p>${starsDisplay}</p>
         ${msg}
+        ${wrongBox}
       </div>
       ${kind === "week" && !pass
         ? `<div class="row"><button class="btn" data-act="en-back-cards">📖 카드 다시 보기</button><button class="btn primary" data-act="en-retry-quiz">🎯 다시 도전</button></div>`
@@ -1108,7 +1137,7 @@
     const knownCount = all.filter((x) => state.known[x.key]).length;
     const today = todayStr();
     const allDays = Object.values(state.dailyTests || {});
-    const passedDays = allDays.filter((r) => r.pass).length;
+    const passedDays = allDays.filter((r) => isDayPassed(r)).length;
     const streak = getDailyStreak();
 
     // 최근 14일 매일 시험 도장판
@@ -1119,12 +1148,14 @@
       const dt = parseLocalDate(d);
       const md = `${dt.getMonth() + 1}/${dt.getDate()}`;
       const wd = WEEKDAYS[dt.getDay()];
-      if (rec && rec.pass) {
+      if (rec && isDayPassed(rec)) {
+        const sc = rec.bestScore ?? rec.score;
+        const tot = rec.bestTotal ?? rec.total;
         return `
-          <div class="day-stamp done ${isToday ? "today" : ""}" title="${esc(rec.weekTitle)} ${rec.score}/${rec.total}">
+          <div class="day-stamp done ${isToday ? "today" : ""}" title="${esc(rec.weekTitle)} ${sc}/${tot}">
             <span class="ds-date">${md}<em>${wd}</em></span>
             <b class="ds-mark">참!</b>
-            <span class="ds-score">${rec.score}/${rec.total}</span>
+            <span class="ds-score">${sc}/${tot}</span>
           </div>`;
       }
       if (rec) {
@@ -1151,13 +1182,17 @@
       .map((rec) => {
         const pct = rec.total ? Math.round((rec.score / rec.total) * 100) : 0;
         const tries = Array.isArray(rec.attempts) && rec.attempts.length > 1
-          ? `<div class="sh-tries">${rec.attempts.map((a, idx) => `${idx + 1}차 ${a.score}/${a.total}`).join(" → ")}</div>`
+          ? `<div class="sh-tries">${rec.attempts.map((a, idx) => `${idx + 1}차(${esc(a.weekTitle || "")}) ${a.score}/${a.total}`).join(" · ")}</div>`
+          : "";
+        const wrongNote = Array.isArray(rec.wrongs) && rec.wrongs.length
+          ? `<div class="sh-wrongs">❌ 오답: ${esc(rec.wrongs.slice(0, 5).join(", "))}${rec.wrongs.length > 5 ? ` 외 ${rec.wrongs.length - 5}개` : ""}</div>`
           : "";
         return `
           <div class="score-row ${rec.pass ? "pass" : "fail"}">
             <div class="sh-left">
               <div class="sh-date">${longDateKo(rec.date)}</div>
               <div class="sh-week">${esc(rec.weekTitle || "영어 시험")}</div>
+              ${wrongNote}
               ${tries}
             </div>
             <div class="sh-right">
@@ -1875,8 +1910,12 @@
   function getHeaderInfo() {
     const week = getActiveWeek();
     const todayRec = state.dailyTests[todayStr()];
-    const todayText = todayRec
-      ? (todayRec.pass ? `오늘 ${todayRec.score}/${todayRec.total}점 🏅` : `오늘 ${todayRec.score}/${todayRec.total}점`)
+    const weekAttempts = week && todayRec && Array.isArray(todayRec.attempts)
+      ? todayRec.attempts.filter((a) => a.weekId === week.id)
+      : [];
+    const latest = weekAttempts.length ? weekAttempts[weekAttempts.length - 1] : null;
+    const todayText = latest
+      ? (latest.pass ? `오늘 ${latest.score}/${latest.total}점 🏅` : `오늘 ${latest.score}/${latest.total}점`)
       : "오늘 시험 전";
     return {
       icon: "🔤",
